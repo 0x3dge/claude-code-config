@@ -21,9 +21,9 @@ PROJECT_DIR="${PROJECT_DIR:-${CLAUDE_PROJECT_DIR:-$PWD}}"
 PROJECT_SLUG=$(echo "$PROJECT_DIR" | sed 's|[/.]|-|g')
 CONV_DIR="${HOME}/.claude/projects/${PROJECT_SLUG}"
 
-# Find most recently modified transcript
-TRANSCRIPT=$(find "$CONV_DIR" -maxdepth 1 -name "*.jsonl" ! -name "*.tmp" -printf '%T@ %p\n' 2>/dev/null \
-  | sort -rn | head -1 | cut -d' ' -f2-)
+# Find most recently modified transcript.
+# Uses `ls -t` (portable: works on BSD/macOS and GNU) rather than GNU find -printf.
+TRANSCRIPT=$(ls -t "$CONV_DIR"/*.jsonl 2>/dev/null | grep -v '\.tmp$' | head -1)
 
 if [[ -z "$TRANSCRIPT" || ! -f "$TRANSCRIPT" ]]; then
   echo "No active transcript found for project: $PROJECT_DIR"
@@ -31,7 +31,8 @@ if [[ -z "$TRANSCRIPT" || ! -f "$TRANSCRIPT" ]]; then
 fi
 
 # Context window size (Claude's actual limit)
-WINDOW_TOKENS=200000
+# Override per-session/model via CLAUDE_CONTEXT_WINDOW; defaults to the 1M-token window (Opus 4.8 [1m], etc.)
+WINDOW_TOKENS=${CLAUDE_CONTEXT_WINDOW:-1000000}
 
 # Get the most recent real token count from API usage data.
 # cache_read_input_tokens reflects the actual context size sent to the API.
